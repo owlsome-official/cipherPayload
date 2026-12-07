@@ -1,5 +1,9 @@
 # Changelog
 
+## [v2.0.1] - `2026-12-07`
+
+- Updated dependencies version
+
 ## [v2.0.0] - `2026-11-23`
 
 ### Breaking Changes
@@ -84,6 +88,7 @@
 
 ## v0 is Legacy version
 
+[v2.0.1]: https://github.com/owlsome-official/cipherPayload/releases/tag/v2.0.1
 [v2.0.0]: https://github.com/owlsome-official/cipherPayload/releases/tag/v2.0.0
 [v1.0.12]: https://github.com/owlsome-official/cipherPayload/releases/tag/v1.0.12
 [v1.0.10]: https://github.com/owlsome-official/cipherPayload/releases/tag/v1.0.10
