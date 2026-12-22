@@ -2,6 +2,16 @@
 
 ## [v2.1.0] - `2026-12-22`
 
+### Breaking Changes
+
+- Middleware now **fails closed** for every method in `AllowMethod` (default `OPTIONS`, `POST`, `PUT`, `DELETE`): missing payload envelope, empty `payload`, undecryptable ciphertext, empty decrypted plaintext, and non-JSON decrypted plaintext return `FailResponse` (400) **before** `c.Next()`. This applies regardless of `Config.StrictMode` (previously only enforced when `StrictMode: true`; with `StrictMode: false` the handler could run with an empty body).
+- `Config.StrictMode` is **deprecated** and has no effect.
+- **Migration for bodyless routes** (`DELETE /items/:id`, `POST /logout`, `OPTIONS` preflight with no body): set `AllowEmptyBody: true` on the middleware config, skip those routes with `Config.Next`, or remove the method from `AllowMethod`.
+
+### Added
+
+- `Config.AllowEmptyBody` (default `false`). When `true`, a truly empty request body (`len(body) == 0` after `Content-Encoding` decoding) on an allowed method skips request decryption, runs the handler, and still encrypts the response. Non-empty invalid bodies remain rejected.
+
 ### Security
 
 - Middleware now fails closed: a request on an allowed method whose payload is missing, empty, cannot be decrypted, or decrypts to empty or non-JSON plaintext is rejected with `FailResponse` (400) before the next handler runs. Previously this happened only with `StrictMode: true`; otherwise the handler ran with an empty body. Non-JSON plaintext (e.g. an unauthenticated forged AES-CBC block) reached the handler with an empty body even in `StrictMode`.

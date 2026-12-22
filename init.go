@@ -143,34 +143,38 @@ func New(config ...Config) fiber.Handler {
 		}
 
 		logger := newLogger(cfg.DebugMode)
+		encrypterDecrypter := NewCipher(cfg.Mode, cfg.KeyPairs, cfg.DebugMode)
 
-		var reqBody PayloadBody
-		err := decodeRequestBody(c)
-		if err == nil {
-			err = c.BodyParser(&reqBody)
-		}
-		if err != nil || reqBody.Payload == "" {
+		if err := decodeRequestBody(c); err != nil {
 			logger.printf("error", invalidPayloadMsg, string(c.Request().Body()))
 			return cfg.FailResponse(c, invalidPayloadMsg)
 		}
-		logger.printf("debug", "Request:", reqBody.Payload)
 
-		encrypterDecrypter := NewCipher(cfg.Mode, cfg.KeyPairs, cfg.DebugMode)
-		decryptedPayload, err := encrypterDecrypter.Decrypt(reqBody.Payload)
-		logger.printf("debug", "Decrypted:", decryptedPayload)
-		if err != nil || decryptedPayload == "" {
-			logger.printf("error", serviceName, decryptFailMsg, err)
-			return cfg.FailResponse(c, decryptFailMsg)
+		if !(cfg.AllowEmptyBody && len(c.Request().Body()) == 0) {
+			var reqBody PayloadBody
+			err := c.BodyParser(&reqBody)
+			if err != nil || reqBody.Payload == "" {
+				logger.printf("error", invalidPayloadMsg, string(c.Request().Body()))
+				return cfg.FailResponse(c, invalidPayloadMsg)
+			}
+			logger.printf("debug", "Request:", reqBody.Payload)
+
+			decryptedPayload, err := encrypterDecrypter.Decrypt(reqBody.Payload)
+			logger.printf("debug", "Decrypted:", decryptedPayload)
+			if err != nil || decryptedPayload == "" {
+				logger.printf("error", serviceName, decryptFailMsg, err)
+				return cfg.FailResponse(c, decryptFailMsg)
+			}
+
+			jsonBytes, err := json.Marshal(json.RawMessage(decryptedPayload))
+			if err != nil {
+				logger.printf("error", serviceName, decryptFailMsg, err)
+				return cfg.FailResponse(c, decryptFailMsg)
+			}
+
+			logger.printf("debug", "jsonBytes:", string(jsonBytes))
+			c.Request().SetBodyRaw(jsonBytes)
 		}
-
-		jsonBytes, err := json.Marshal(json.RawMessage(decryptedPayload))
-		if err != nil {
-			logger.printf("error", serviceName, decryptFailMsg, err)
-			return cfg.FailResponse(c, decryptFailMsg)
-		}
-
-		logger.printf("debug", "jsonBytes:", string(jsonBytes))
-		c.Request().SetBodyRaw(jsonBytes)
 
 		c.Next()
 

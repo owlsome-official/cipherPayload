@@ -33,6 +33,14 @@ type Config struct {
 	// When true, requests whose path (query string excluded) is /health or ends in /health skip encryption.
 	ExcludeHealthAPI bool
 
+	// Optional. Default: false in ConfigDefault and when omitted from a passed Config.
+	// When true, a request on an allowed method whose body is truly empty (len(body) == 0
+	// after Content-Encoding decoding) skips request decryption, calls c.Next(), and still
+	// encrypts the response. Any non-empty body must pass the usual encrypted payload
+	// checks; invalid plaintext JSON, empty payload fields, or bad ciphertext still return
+	// FailResponse before the handler runs.
+	AllowEmptyBody bool
+
 	// Optional. Default: BadRequestResponse
 	FailResponse func(c *fiber.Ctx, msg string) error
 

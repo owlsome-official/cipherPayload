@@ -6,6 +6,8 @@ CipherPayload middleware for Fiber that encrypts and decrypts JSON payload in re
 
 > **v2.0.0 Breaking Change:** Default cipher mode changed from AES-CBC to AES-GCM. See [MIGRATION.md](./MIGRATION.md) for upgrade guide.
 
+> **v2.1.0 Breaking Change:** Invalid payloads on `AllowMethod` routes now always return **400** before your handler runs (not only when `StrictMode` was enabled). Bodyless endpoints (`DELETE`, `OPTIONS`, `POST /logout`, etc.) must set **`AllowEmptyBody: true`**, skip the route with `Config.Next`, or omit the method from `AllowMethod`. See [CHANGELOG.md](./CHANGELOG.md#v210---2026-12-22).
+
 ## Table of Contents
 
 - [CipherPayload](#cipherpayload)
@@ -102,6 +104,12 @@ type Config struct {
   // Deprecated: has no effect. Invalid payloads are always rejected (see Default Responses).
   StrictMode bool
 
+  // Optional. Default: false. When true, a truly empty request body (len(body)==0 after
+  // Content-Encoding decoding) on an allowed method skips request decryption, runs the
+  // handler, and still encrypts the response. Any non-empty body must be a valid encrypted
+  // payload; plaintext JSON and bad ciphertext still return 400 before c.Next().
+  AllowEmptyBody bool
+
   // Optional. Default: true in ConfigDefault, false when omitted from a passed Config.
   // When true, requests whose path is /health or ends in /health skip encryption.
   ExcludeHealthAPI bool
@@ -166,7 +174,7 @@ decrypted, err := cipher.Decrypt(encrypted)
 
 ## Default Responses
 
-For every method in `AllowMethod`, a request whose payload is missing, empty, tampered, cannot be decrypted, does not decrypt to JSON, or uses an unsupported or over-limit `Content-Encoding` chain is rejected before the next handler runs. The middleware returns structured error responses:
+For every method in `AllowMethod`, a request whose payload is missing, empty (unless `AllowEmptyBody: true` and the body length is exactly zero after decoding), tampered, cannot be decrypted, does not decrypt to JSON, or uses an unsupported or over-limit `Content-Encoding` chain is rejected before the next handler runs. The middleware returns structured error responses:
 
 ```go
 // 400 - Returned when payload is missing, empty, tampered, cannot be decrypted, does not decrypt to JSON, or Content-Encoding is invalid.
