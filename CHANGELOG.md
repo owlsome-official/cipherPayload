@@ -1,6 +1,6 @@
 # Changelog
 
-## [v2.0.1] - `2026-12-07`
+## [v2.0.1] - `2026-12-22`
 
 - Updated dependencies version
 
