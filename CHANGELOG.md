@@ -1,5 +1,16 @@
 # Changelog
 
+## [v2.1.0] - `2026-12-22`
+
+### Security
+
+- Middleware now fails closed: a request on an allowed method whose payload is missing, empty, cannot be decrypted, or decrypts to empty or non-JSON plaintext is rejected with `FailResponse` (400) before the next handler runs. Previously this happened only with `StrictMode: true`; otherwise the handler ran with an empty body. Non-JSON plaintext (e.g. an unauthenticated forged AES-CBC block) reached the handler with an empty body even in `StrictMode`.
+- `Content-Encoding` bodies (`gzip`, `deflate`, `br` / `brotli`, up to three stacked codings) are decompressed with every decoder capped at the app's Fiber `BodyLimit`, and brotli streams may not declare a window larger than that limit. Unsupported codings, over-long chains, and bodies that expand past the limit are rejected as an invalid payload before JSON parsing. The middleware removes `Content-Encoding` before the decrypted body reaches the next handler.
+
+### Deprecated
+
+- `Config.StrictMode` has no effect; strict validation is always on.
+
 ## [v2.0.1] - `2026-12-22`
 
 - Updated dependencies version
@@ -88,6 +99,7 @@
 
 ## v0 is Legacy version
 
+[v2.1.0]: https://github.com/owlsome-official/cipherPayload/compare/v2.0.1...v2.1.0
 [v2.0.1]: https://github.com/owlsome-official/cipherPayload/releases/tag/v2.0.1
 [v2.0.0]: https://github.com/owlsome-official/cipherPayload/releases/tag/v2.0.0
 [v1.0.12]: https://github.com/owlsome-official/cipherPayload/releases/tag/v1.0.12

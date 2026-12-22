@@ -1,6 +1,6 @@
 # CipherPayload
 
-[![made-with-Go](https://img.shields.io/badge/Made%20with-Go-1f425f.svg)](http://golang.org) [![Go Reference](https://pkg.go.dev/badge/github.com/owlsome-official/cipherPayload/v2@v2.0.1.svg)](https://pkg.go.dev/github.com/owlsome-official/cipherPayload/v2@v2.0.1) [![GitHub issues](https://img.shields.io/github/issues/owlsome-official/cipherPayload)](https://github.com/owlsome-official/cipherPayload/issues) [![GitHub forks](https://img.shields.io/github/forks/owlsome-official/cipherPayload)](https://github.com/owlsome-official/cipherPayload/network) [![GitHub stars](https://img.shields.io/github/stars/owlsome-official/cipherPayload)](https://github.com/owlsome-official/cipherPayload/stargazers)
+[![made-with-Go](https://img.shields.io/badge/Made%20with-Go-1f425f.svg)](http://golang.org) [![Go Reference](https://pkg.go.dev/badge/github.com/owlsome-official/cipherPayload/v2@v2.1.0.svg)](https://pkg.go.dev/github.com/owlsome-official/cipherPayload/v2@v2.1.0) [![GitHub issues](https://img.shields.io/github/issues/owlsome-official/cipherPayload)](https://github.com/owlsome-official/cipherPayload/issues) [![GitHub forks](https://img.shields.io/github/forks/owlsome-official/cipherPayload)](https://github.com/owlsome-official/cipherPayload/network) [![GitHub stars](https://img.shields.io/github/stars/owlsome-official/cipherPayload)](https://github.com/owlsome-official/cipherPayload/stargazers)
 
 CipherPayload middleware for Fiber that encrypts and decrypts JSON payload in request and response body using **AES-GCM** (default, authenticated encryption) or **AES-CBC** (legacy).
 
@@ -22,6 +22,7 @@ CipherPayload middleware for Fiber that encrypts and decrypts JSON payload in re
   - [Payload Format](#payload-format)
     - [Request](#request)
     - [Response](#response)
+    - [Compressed Requests](#compressed-requests)
   - [Example Usage](#example-usage)
   - [AES Encryption Tools](#aes-encryption-tools)
   - [Migration from v1](#migration-from-v1)
@@ -98,7 +99,7 @@ type Config struct {
   // Optional. Default: false
   DebugMode bool
 
-  // Optional. Default: false
+  // Deprecated: has no effect. Invalid payloads are always rejected (see Default Responses).
   StrictMode bool
 
   // Optional. Default: true in ConfigDefault, false when omitted from a passed Config.
@@ -122,7 +123,6 @@ var ConfigDefault = Config{
   KeyPairs:         KeyPairs{},
   AllowMethod:      []string{"OPTIONS", "POST", "PUT", "DELETE"},
   DebugMode:        false,
-  StrictMode:       false,
   ExcludeHealthAPI: true,
   FailResponse:     BadRequestResponse,
   ErrorResponse:    InternalServerErrorResponse,
@@ -166,10 +166,10 @@ decrypted, err := cipher.Decrypt(encrypted)
 
 ## Default Responses
 
-When `StrictMode` is enabled, the middleware returns structured error responses:
+For every method in `AllowMethod`, a request whose payload is missing, empty, tampered, cannot be decrypted, does not decrypt to JSON, or uses an unsupported or over-limit `Content-Encoding` chain is rejected before the next handler runs. The middleware returns structured error responses:
 
 ```go
-// 400 - Returned when payload is missing, empty, tampered, or cannot be decrypted.
+// 400 - Returned when payload is missing, empty, tampered, cannot be decrypted, does not decrypt to JSON, or Content-Encoding is invalid.
 func BadRequestResponse(c *fiber.Ctx, msg string) error
 
 // 500 - Returned when response body cannot be encrypted.
@@ -206,6 +206,10 @@ The JSON envelope is the same for both modes. The base64 content differs:
 - **GCM**: `base64(nonce[12B] || ciphertext || tag[16B])`
 - **CBC**: `base64(PKCS#7 padded ciphertext)`
 
+### Compressed Requests
+
+A request body may use `Content-Encoding` `gzip`, `deflate`, `br` (or `brotli`), or `identity`, with at most 3 codings stacked. The decoded body is capped at the app's `BodyLimit` (Fiber's default is 4MB), and a brotli stream may not declare a window larger than that limit. Other codings, longer chains, and bodies that expand past the limit are treated as an invalid payload. The middleware removes `Content-Encoding` before it passes the decrypted body to the next handler.
+
 ## Example Usage
 
 Please go to [example/README.md](./example/README.md)
@@ -213,7 +217,7 @@ Please go to [example/README.md](./example/README.md)
 The example runs four servers:
 - `:5000` - Plaintext API (no encryption)
 - `:8000` - AES-GCM API (v2 default)
-- `:8001` - AES-GCM + StrictMode (error showcase: 400/500 for invalid payloads)
+- `:8001` - AES-GCM (error showcase: 400/500 for invalid payloads on every encrypted server)
 - `:9000` - AES-CBC API (legacy)
 
 ## AES Encryption Tools
