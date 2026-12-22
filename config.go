@@ -24,12 +24,22 @@ type Config struct {
 	// Optional. Default: false
 	DebugMode bool
 
-	// Optional. [Default: false]
+	// Deprecated: has no effect. Requests on an allowed method whose payload is missing,
+	// empty, cannot be decrypted, or does not decrypt to JSON are always rejected with
+	// FailResponse before the next handler runs.
 	StrictMode bool
 
 	// Optional. Default: true in ConfigDefault, false when omitted from a passed Config.
 	// When true, requests whose path (query string excluded) is /health or ends in /health skip encryption.
 	ExcludeHealthAPI bool
+
+	// Optional. Default: false in ConfigDefault and when omitted from a passed Config.
+	// When true, a request on an allowed method whose body is truly empty (len(body) == 0
+	// after Content-Encoding decoding) skips request decryption, calls c.Next(), and still
+	// encrypts the response. Any non-empty body must pass the usual encrypted payload
+	// checks; invalid plaintext JSON, empty payload fields, or bad ciphertext still return
+	// FailResponse before the handler runs.
+	AllowEmptyBody bool
 
 	// Optional. Default: BadRequestResponse
 	FailResponse func(c *fiber.Ctx, msg string) error
@@ -49,7 +59,6 @@ var ConfigDefault = Config{
 		fiber.MethodDelete,
 	},
 	DebugMode:        false,
-	StrictMode:       false,
 	ExcludeHealthAPI: true,
 	FailResponse:     BadRequestResponse,
 	ErrorResponse:    InternalServerErrorResponse,
@@ -74,7 +83,6 @@ func configDefault(config ...Config) Config {
 	}
 
 	// Note: cfg.DebugMode: it's false by default.
-	// Note: cfg.StrictMode: it's false by default.
 	// Note: cfg.ExcludeHealthAPI: it's false unless set, because a bool zero value cannot be told apart from an explicit false.
 
 	// set default values
